@@ -1,0 +1,1173 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventFlow - Event Management System</title>
+  <style>
+:root {
+  --bg-1: #07111f;
+  --bg-2: #0b1c35;
+  --bg-3: #091528;
+  --card: rgba(10, 20, 38, 0.58);
+  --card-strong: rgba(14, 27, 52, 0.82);
+  --line: rgba(132, 190, 255, 0.16);
+  --text: #edf6ff;
+  --muted: rgba(213, 232, 255, 0.72);
+  --accent: #59d9ff;
+  --accent-strong: #89f0ff;
+  --danger: #ff6f91;
+  --shadow: 0 18px 60px rgba(0, 0, 0, 0.34);
+  --radius: 24px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(54, 151, 255, 0.15), transparent 30%),
+    radial-gradient(circle at 80% 10%, rgba(45, 218, 255, 0.11), transparent 24%),
+    linear-gradient(160deg, var(--bg-1), var(--bg-2) 48%, var(--bg-3));
+  overflow-x: hidden;
+}
+button, input, textarea { font: inherit; }
+button { border: 0; cursor: pointer; }
+input, textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  padding: 0.95rem 1rem;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+input::placeholder, textarea::placeholder { color: rgba(219, 236, 255, 0.4); }
+input:focus, textarea:focus {
+  border-color: rgba(89, 217, 255, 0.75);
+  box-shadow: 0 0 0 4px rgba(89, 217, 255, 0.12);
+}
+label {
+  display: grid;
+  gap: 0.55rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.screen, .app-shell { min-height: 100vh; }
+.screen {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+.screen.active { display: flex; }
+.app-shell {
+  display: none;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  align-items: stretch;
+}
+.app-shell.active { display: grid; grid-template-columns: 286px minmax(0, 1fr); }
+.glass-card {
+  background: linear-gradient(180deg, rgba(18, 33, 61, 0.7), rgba(12, 24, 44, 0.56));
+  border: 1px solid rgba(152, 200, 255, 0.15);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.bg-orb {
+  position: fixed;
+  inset: auto;
+  width: 34vw;
+  height: 34vw;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.65;
+  pointer-events: none;
+}
+.bg-orb-one { top: -9vw; right: -8vw; background: rgba(77, 203, 255, 0.24); }
+.bg-orb-two { left: -9vw; bottom: -13vw; background: rgba(43, 123, 255, 0.2); }
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(rgba(160, 212, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(160, 212, 255, 0.04) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent 90%);
+  pointer-events: none;
+}
+.auth-shell {
+  width: min(1080px, 100%);
+  border-radius: 32px;
+  padding: 1.6rem;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.2rem;
+  animation: rise 480ms ease;
+}
+.auth-copy, .auth-form, .sidebar, .hero, .panel { border-radius: var(--radius); }
+.auth-copy {
+  padding: 1.4rem;
+  background: linear-gradient(180deg, rgba(10, 22, 40, 0.5), rgba(10, 22, 40, 0.15));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--accent-strong);
+}
+.auth-copy h1, .hero h1 {
+  margin: 0.7rem 0 0.9rem;
+  font-size: clamp(2.1rem, 4vw, 4.1rem);
+  line-height: 0.98;
+}
+.auth-copy p, .hero p, .panel-note, .helper-text, .feature-list, .info-tile p, .empty-state { color: var(--muted); }
+.feature-list { margin: 1.25rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.55rem; }
+.auth-form {
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.auth-form h2 { margin: 0; font-size: 1.45rem; }
+.helper-text, .form-message, .panel-note { margin: 0; font-size: 0.92rem; }
+.primary-btn, .secondary-btn, .danger-btn, .nav-item {
+  border-radius: 16px;
+  padding: 0.95rem 1.1rem;
+  font-weight: 650;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease, opacity 160ms ease;
+}
+.primary-btn, .danger-btn {
+  color: #04121f;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  box-shadow: 0 14px 30px rgba(89, 217, 255, 0.24);
+}
+.secondary-btn, .nav-item {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.secondary-btn.ghost { background: transparent; }
+.nav-item.active {
+  background: rgba(89, 217, 255, 0.16);
+  border-color: rgba(89, 217, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(89, 217, 255, 0.18);
+}
+.primary-btn:hover, .secondary-btn:hover, .danger-btn:hover, .nav-item:hover { transform: translateY(-1px); }
+.primary-btn:disabled, .secondary-btn:disabled, .danger-btn:disabled { cursor: progress; opacity: 0.72; }
+.btn-label { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.btn-loading .btn-label::before {
+  content: "";
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid rgba(4, 18, 31, 0.24);
+  border-top-color: rgba(4, 18, 31, 0.88);
+  animation: spin 0.75s linear infinite;
+}
+.app-shell { width: 100%; }
+.sidebar {
+  position: sticky;
+  top: 1.25rem;
+  height: calc(100vh - 2.5rem);
+  padding: 1.1rem;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1rem;
+}
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.brand-block h2 { margin: 0; font-size: 1.25rem; }
+.brand-block p { margin: 0.2rem 0 0; color: var(--muted); }
+.brand-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(89, 217, 255, 0.24), rgba(89, 217, 255, 0.06));
+  border: 1px solid rgba(89, 217, 255, 0.3);
+  box-shadow: 0 0 24px rgba(89, 217, 255, 0.15);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.sidebar-nav { display: grid; gap: 0.65rem; align-content: start; }
+.nav-item { width: 100%; text-align: left; }
+.sidebar-actions { display: grid; gap: 0.7rem; }
+.content { display: grid; gap: 1.2rem; min-width: 0; }
+.hero {
+  padding: 1.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.9fr);
+  gap: 1rem;
+  align-items: center;
+}
+.hero-stats { display: grid; gap: 0.85rem; }
+.stat-card {
+  padding: 1rem 1.05rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.stat-card span, .meta-line span { display: block; font-size: 0.8rem; color: var(--muted); }
+.stat-card strong { display: block; margin-top: 0.35rem; font-size: 1.15rem; }
+.panel-grid { display: grid; gap: 1.2rem; }
+.panel { display: none; padding: 1.25rem; }
+.panel.active-panel { display: grid; animation: fade-in 260ms ease; }
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.panel-head h2 { margin: 0.3rem 0 0; font-size: 1.3rem; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.info-tile {
+  padding: 1rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.info-tile h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.event-form { display: grid; gap: 0.95rem; }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.95rem; }
+.form-actions, .lookup-row { display: flex; gap: 0.8rem; align-items: end; flex-wrap: wrap; }
+.form-actions .form-message { min-height: 1.2rem; align-self: center; }
+.lookup-row label { flex: 1 1 260px; }
+.lookup-row button { flex: 0 0 auto; }
+.events-list { display: grid; gap: 0.95rem; }
+.event-card {
+  padding: 1rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 0.8rem;
+}
+.event-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: start;
+}
+.event-title { margin: 0; font-size: 1.05rem; }
+.event-meta { display: flex; flex-wrap: wrap; gap: 0.6rem; color: var(--muted); font-size: 0.9rem; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(89, 217, 255, 0.12);
+  border: 1px solid rgba(89, 217, 255, 0.2);
+  color: var(--accent-strong);
+  font-size: 0.82rem;
+}
+.event-desc { margin: 0; color: var(--muted); line-height: 1.55; }
+.event-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.empty-state {
+  padding: 1rem;
+  border-radius: 18px;
+  border: 1px dashed rgba(152, 200, 255, 0.2);
+  background: rgba(255, 255, 255, 0.03);
+}
+.hidden { display: none !important; }
+.meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.toast-region {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.7rem;
+  z-index: 50;
+}
+.toast {
+  min-width: min(320px, calc(100vw - 2rem));
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  background: rgba(8, 18, 34, 0.9);
+  border: 1px solid rgba(89, 217, 255, 0.2);
+  box-shadow: var(--shadow);
+  animation: toast-in 220ms ease;
+}
+.toast.success { border-color: rgba(89, 217, 255, 0.25); }
+.toast.error { border-color: rgba(255, 111, 145, 0.3); }
+.toast p { margin: 0; color: var(--text); }
+.toast small { color: var(--muted); }
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(2, 8, 18, 0.62);
+}
+.modal-card {
+  width: min(520px, 100%);
+  padding: 1.25rem;
+  border-radius: 26px;
+}
+.modal-card h3 { margin: 0 0 0.65rem; }
+.modal-actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: end;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 1040px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { position: relative; top: 0; height: auto; }
+  .hero, .auth-shell, .dashboard-grid, .field-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .screen, .app-shell { padding: 0.8rem; }
+  .auth-shell, .hero, .panel, .sidebar { padding: 1rem; }
+  .panel-head, .form-actions, .lookup-row, .modal-actions { flex-direction: column; align-items: stretch; }
+  .event-card-head { flex-direction: column; }
+}
+
+</style>
+</head>
+<body>
+  <div class="bg-orb bg-orb-one"></div>
+  <div class="bg-orb bg-orb-two"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Login Screen -->
+  <main id="login-screen" class="screen active">
+    <section class="auth-shell glass-card">
+      <div class="auth-copy">
+        <span class="eyebrow">Event management system</span>
+        <h1>EventFlow</h1>
+        <p>
+          A responsive, minimalist dashboard for managing events with fast validation,
+          local storage, and clean modal-driven workflows.
+        </p>
+        <ul class="feature-list">
+          <li>Secure login flow</li>
+          <li>Chronological event list</li>
+          <li>Modern edit and delete dialogs</li>
+        </ul>
+      </div>
+
+      <form id="login-form" class="auth-form" autocomplete="off" novalidate>
+        <h2>Sign in</h2>
+        <p class="helper-text">Demo credentials: <strong>admin</strong> / <strong>Admin@123</strong></p>
+
+        <label>
+          Username
+          <input id="username" type="text" placeholder="Enter username" required />
+        </label>
+
+        <label>
+          Password
+          <input id="password" type="password" placeholder="Enter password" required />
+        </label>
+
+        <button id="login-btn" class="primary-btn" type="submit">
+          <span class="btn-label">Login</span>
+        </button>
+        <p id="login-error" class="form-message" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- App Shell -->
+  <div id="app-shell" class="app-shell">
+    <aside class="sidebar glass-card">
+      <div class="brand-block">
+        <div class="brand-mark">EF</div>
+        <div>
+          <h2>EventFlow</h2>
+          <p id="session-user">Logged in</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Dashboard navigation">
+        <button class="nav-item active" data-panel="dashboard">Dashboard</button>
+        <button class="nav-item" data-panel="add">Add Event</button>
+        <button class="nav-item" data-panel="view">View Events</button>
+        <button class="nav-item" data-panel="edit">Edit Event</button>
+        <button class="nav-item" data-panel="delete">Delete Event</button>
+      </nav>
+
+      <div class="sidebar-actions">
+        <button id="logout-btn" class="secondary-btn" type="button">Logout</button>
+        <button id="exit-btn" class="secondary-btn ghost" type="button">Exit</button>
+      </div>
+    </aside>
+
+    <section class="content">
+      <header class="hero glass-card">
+        <div>
+          <span class="eyebrow">Modern event dashboard</span>
+          <h1>Manage events without repetitive prompts</h1>
+          <p>
+            Use a single navigation flow, modal confirmations, and clear validation feedback
+            to add, view, edit, and delete events.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <article class="stat-card">
+            <span>Total Events</span>
+            <strong id="total-events">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>Next Event</span>
+            <strong id="next-event">None</strong>
+          </article>
+        </div>
+      </header>
+
+      <div class="panel-grid">
+        <section id="dashboard-panel" class="panel glass-card active-panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Overview</span>
+              <h2>Dashboard</h2>
+            </div>
+            <p class="panel-note">Use the sidebar to switch between tasks.</p>
+          </div>
+          <div class="dashboard-grid">
+            <article class="info-tile">
+              <h3>Flow improvements</h3>
+              <p>Events are managed through forms, searchable IDs, and modal confirmation dialogs.</p>
+            </article>
+            <article class="info-tile">
+              <h3>Validation</h3>
+              <p>Date and time entries are strictly validated in <code>MM/DD/YYYY HH:MM:SS</code> format.</p>
+            </article>
+            <article class="info-tile">
+              <h3>Storage</h3>
+              <p>All events persist in local storage so the dashboard stays available after refresh.</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="add-panel" class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Add event</span>
+              <h2>Create a new event</h2>
+            </div>
+          </div>
+
+          <form id="add-form" class="event-form" novalidate>
+            <div class="field-grid">
+              <label>
+                Event Title
+                <input name="title" type="text" placeholder="Team planning session" required />
+              </label>
+              <label>
+                Date &amp; Time
+                <input name="datetime" type="text" placeholder="MM/DD/YYYY HH:MM:SS" required />
+              </label>
+            </div>
+
+            <label>
+              People Involved
+              <input name="people" type="text" placeholder="John, Mary, Alex" required />
+            </label>
+
+            <label>
+              Description
+              <textarea name="description" rows="4" placeholder="Short event description" required></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button class="primary-btn" type="submit">
+                <span class="btn-label">Add Event</span>
+              </button>
+              <p class="form-message" data-form-message="add" aria-live="polite"></p>
+            </div>
+          </form>
+        </section>
+
+        <section id="view-panel" class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">View events</span>
+              <h2>All events</h2>
+            </div>
+            <p class="panel-note">Events are shown in chronological order.</p>
+          </div>
+          <div id="events-list" class="events-list"></div>
+        </section>
+
+        <section id="edit-panel" class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Edit event</span>
+              <h2>Find and update an event</h2>
+            </div>
+          </div>
+
+          <div class="lookup-row">
+            <label>
+              Event ID or Index
+              <input id="edit-key" type="text" placeholder="Example: EVT-1024 or 1" />
+            </label>
+            <button id="load-edit-btn" class="secondary-btn" type="button">Load Event</button>
+          </div>
+
+          <div id="edit-empty" class="empty-state">
+            Select an event ID or index to load the form.
+          </div>
+
+          <form id="edit-form" class="event-form hidden" novalidate>
+            <div class="meta-line">
+              <span>Editing ID</span>
+              <strong id="edit-id-label">None</strong>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                Event Title
+                <input name="title" type="text" required />
+              </label>
+              <label>
+                Date &amp; Time
+                <input name="datetime" type="text" placeholder="MM/DD/YYYY HH:MM:SS" required />
+              </label>
+            </div>
+
+            <label>
+              People Involved
+              <input name="people" type="text" required />
+            </label>
+
+            <label>
+              Description
+              <textarea name="description" rows="4" required></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button class="primary-btn" type="submit">
+                <span class="btn-label">Save Changes</span>
+              </button>
+              <p class="form-message" data-form-message="edit" aria-live="polite"></p>
+            </div>
+          </form>
+        </section>
+
+        <section id="delete-panel" class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Delete event</span>
+              <h2>Remove an event</h2>
+            </div>
+          </div>
+
+          <div class="lookup-row">
+            <label>
+              Event ID or Index
+              <input id="delete-key" type="text" placeholder="Example: EVT-1024 or 1" />
+            </label>
+            <button id="delete-preview-btn" class="danger-btn" type="button">Review Event</button>
+          </div>
+
+          <div class="empty-state">
+            Deletions open a confirmation modal instead of using repeated prompts.
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card glass-card">
+      <h3 id="delete-modal-title">Confirm deletion</h3>
+      <p id="delete-modal-body">Are you sure you want to delete this event?</p>
+      <div class="modal-actions">
+        <button id="cancel-delete-btn" class="secondary-btn" type="button">No, keep it</button>
+        <button id="confirm-delete-btn" class="danger-btn" type="button">Yes, delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+const STORAGE_KEY = "eventflow.events";
+const SESSION_KEY = "eventflow.session";
+const DEMO_USERNAME = "admin";
+const DEMO_PASSWORD = "Admin@123";
+
+const elements = {
+  loginScreen: document.getElementById("login-screen"),
+  appShell: document.getElementById("app-shell"),
+  loginForm: document.getElementById("login-form"),
+  loginError: document.getElementById("login-error"),
+  loginBtn: document.getElementById("login-btn"),
+  username: document.getElementById("username"),
+  password: document.getElementById("password"),
+  sessionUser: document.getElementById("session-user"),
+  logoutBtn: document.getElementById("logout-btn"),
+  exitBtn: document.getElementById("exit-btn"),
+  navItems: [...document.querySelectorAll(".nav-item[data-panel]")],
+  panels: [...document.querySelectorAll(".panel")],
+  totalEvents: document.getElementById("total-events"),
+  nextEvent: document.getElementById("next-event"),
+  addForm: document.getElementById("add-form"),
+  addMessage: document.querySelector('[data-form-message="add"]'),
+  eventsList: document.getElementById("events-list"),
+  editKey: document.getElementById("edit-key"),
+  loadEditBtn: document.getElementById("load-edit-btn"),
+  editForm: document.getElementById("edit-form"),
+  editEmpty: document.getElementById("edit-empty"),
+  editIdLabel: document.getElementById("edit-id-label"),
+  editMessage: document.querySelector('[data-form-message="edit"]'),
+  deleteKey: document.getElementById("delete-key"),
+  deletePreviewBtn: document.getElementById("delete-preview-btn"),
+  deleteModal: document.getElementById("delete-modal"),
+  deleteModalBody: document.getElementById("delete-modal-body"),
+  cancelDeleteBtn: document.getElementById("cancel-delete-btn"),
+  confirmDeleteBtn: document.getElementById("confirm-delete-btn"),
+  toastRegion: document.getElementById("toast-region"),
+};
+
+const state = {
+  events: loadEvents(),
+  session: loadSession(),
+  activeEditId: null,
+  pendingDeleteId: null,
+};
+
+function loadEvents() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveEvents() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.events));
+}
+
+function loadSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(user) {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+}
+
+function clearSession() {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
+function parseDateTime(value, { allowPast = false } = {}) {
+  const trimmed = value.trim();
+  const match = trimmed.match(
+    /^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])\/(\d{4})\s(0[1-9]|1[0-2]):([0-5]\d):([0-5]\d)$/
+  );
+
+  if (!match) {
+    return { valid: false, error: "Use MM/DD/YYYY HH:MM:SS." };
+  }
+
+  const [, mm, dd, yyyy, hh, min, ss] = match;
+  const year = Number(yyyy);
+  const month = Number(mm) - 1;
+  const day = Number(dd);
+  const hour = Number(hh);
+  const minute = Number(min);
+  const second = Number(ss);
+  const date = new Date(year, month, day, hour, minute, second);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute ||
+    date.getSeconds() !== second
+  ) {
+    return { valid: false, error: "That date does not exist." };
+  }
+
+  if (!allowPast && date.getTime() < Date.now()) {
+    return { valid: false, error: "Event date and time must be in the future." };
+  }
+
+  return { valid: true, date };
+}
+
+function toDisplayDate(dateString) {
+  const [datePart, timePart] = dateString.split(" ");
+  const [mm, dd, yyyy] = datePart.split("/");
+  const [hh, min, ss] = timePart.split(":");
+  return `${mm}/${dd}/${yyyy} ${hh}:${min}:${ss}`;
+}
+
+function normalizeText(value) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function getSortedEvents() {
+  return [...state.events].sort((a, b) => getEventTimestamp(a) - getEventTimestamp(b));
+}
+
+function getEventTimestamp(event) {
+  if (typeof event.timestamp === "number" && Number.isFinite(event.timestamp)) {
+    return event.timestamp;
+  }
+
+  const parsed = parseDateTime(event.datetime, { allowPast: true });
+  return parsed.valid ? parsed.date.getTime() : Number.MAX_SAFE_INTEGER;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function createEventId() {
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `EVT-${Date.now().toString().slice(-6)}-${random}`;
+}
+
+function setMessage(node, text, type = "neutral") {
+  if (!node) return;
+  node.textContent = text;
+  node.dataset.state = type;
+  node.style.color =
+    type === "success" ? "var(--accent-strong)" : type === "error" ? "var(--danger)" : "var(--muted)";
+}
+
+function showToast(title, detail = "", type = "success") {
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<p>${escapeHtml(title)}</p>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}`;
+  elements.toastRegion.appendChild(toast);
+  window.setTimeout(() => toast.remove(), 2600);
+}
+
+function setLoading(button, loading) {
+  button.disabled = loading;
+  button.classList.toggle("btn-loading", loading);
+}
+
+function eventKeyToIndex(key) {
+  const trimmed = key.trim();
+  if (!trimmed) return null;
+
+  if (/^\d+$/.test(trimmed)) {
+    const index = Number(trimmed) - 1;
+    const sorted = getSortedEvents();
+    return sorted[index]?.id ?? null;
+  }
+
+  return state.events.find((event) => event.id.toLowerCase() === trimmed.toLowerCase())?.id ?? null;
+}
+
+function findEventByKey(key) {
+  const id = eventKeyToIndex(key);
+  if (!id) return null;
+  return state.events.find((event) => event.id === id) ?? null;
+}
+
+function validateEventPayload(rawValues) {
+  const title = normalizeText(rawValues.title);
+  const people = normalizeText(rawValues.people);
+  const description = normalizeText(rawValues.description);
+  const datetime = normalizeText(rawValues.datetime);
+
+  if (!title) return { valid: false, error: "Event title is required." };
+  if (!people) return { valid: false, error: "People involved is required." };
+  if (!description) return { valid: false, error: "Description is required." };
+
+  const parsed = parseDateTime(datetime);
+  if (!parsed.valid) return { valid: false, error: parsed.error };
+
+  return {
+    valid: true,
+    data: { title, people, description, datetime, timestamp: parsed.date.getTime() },
+  };
+}
+
+function buildEventFromForm(form, existingId = null) {
+  const fields = form.elements;
+  const rawValues = {
+    title: fields.title.value,
+    datetime: fields.datetime.value,
+    people: fields.people.value,
+    description: fields.description.value,
+  };
+
+  const result = validateEventPayload(rawValues);
+  if (!result.valid) {
+    return result;
+  }
+
+  return {
+    valid: true,
+    data: {
+      id: existingId || createEventId(),
+      ...result.data,
+    },
+  };
+}
+
+function renderDashboard() {
+  const sorted = getSortedEvents();
+  elements.totalEvents.textContent = String(sorted.length);
+  elements.nextEvent.textContent = sorted[0]
+    ? `${sorted[0].title} - ${toDisplayDate(sorted[0].datetime)}`
+    : "None";
+}
+
+function renderView() {
+  const sorted = getSortedEvents();
+  elements.eventsList.innerHTML = "";
+
+  if (!sorted.length) {
+    elements.eventsList.innerHTML = `<div class="empty-state">No events to view</div>`;
+    return;
+  }
+
+  sorted.forEach((event, index) => {
+    const card = document.createElement("article");
+    card.className = "event-card";
+    card.innerHTML = `
+      <div class="event-card-head">
+        <div>
+          <p class="event-title">${escapeHtml(event.title)}</p>
+          <div class="event-meta">
+            <span class="chip">#${index + 1}</span>
+            <span class="chip">${escapeHtml(event.id)}</span>
+          </div>
+        </div>
+        <div class="event-meta">
+          <span>${escapeHtml(event.datetime)}</span>
+        </div>
+      </div>
+      <div class="event-meta">
+        <span><strong>People:</strong> ${escapeHtml(event.people)}</span>
+      </div>
+      <p class="event-desc">${escapeHtml(event.description)}</p>
+      <div class="event-actions">
+        <button class="secondary-btn" data-action="edit" data-id="${event.id}">Edit</button>
+        <button class="danger-btn" data-action="delete" data-id="${event.id}">Delete</button>
+      </div>
+    `;
+
+    elements.eventsList.appendChild(card);
+  });
+}
+
+function resetEditPanel() {
+  state.activeEditId = null;
+  elements.editForm.classList.add("hidden");
+  elements.editEmpty.classList.remove("hidden");
+  elements.editIdLabel.textContent = "None";
+  elements.editForm.reset();
+  setMessage(elements.editMessage, "");
+}
+
+function renderEditForm(event) {
+  state.activeEditId = event.id;
+  elements.editIdLabel.textContent = event.id;
+  elements.editForm.elements.title.value = event.title;
+  elements.editForm.elements.datetime.value = event.datetime;
+  elements.editForm.elements.people.value = event.people;
+  elements.editForm.elements.description.value = event.description;
+  elements.editEmpty.classList.add("hidden");
+  elements.editForm.classList.remove("hidden");
+  setMessage(elements.editMessage, `Loaded ${event.id}. Update any field and save.`, "success");
+}
+
+function renderDeleteModal(event) {
+  state.pendingDeleteId = event.id;
+  elements.deleteModalBody.textContent = `Delete "${event.title}" scheduled for ${event.datetime}? This action cannot be undone.`;
+  elements.deleteModal.classList.remove("hidden");
+}
+
+function closeDeleteModal() {
+  elements.deleteModal.classList.add("hidden");
+  state.pendingDeleteId = null;
+}
+
+function upsertEvent(updatedEvent) {
+  const index = state.events.findIndex((event) => event.id === updatedEvent.id);
+  if (index === -1) {
+    state.events.push(updatedEvent);
+  } else {
+    state.events[index] = updatedEvent;
+  }
+  saveEvents();
+  renderDashboard();
+  renderView();
+}
+
+function removeEventById(id) {
+  state.events = state.events.filter((event) => event.id !== id);
+  saveEvents();
+  renderDashboard();
+  renderView();
+}
+
+function setActivePanel(panelName) {
+  elements.navItems.forEach((item) => {
+    item.classList.toggle("active", item.dataset.panel === panelName);
+  });
+
+  elements.panels.forEach((panel) => {
+    panel.classList.toggle("active-panel", panel.id === `${panelName}-panel`);
+  });
+}
+
+function renderShell() {
+  const loggedIn = Boolean(state.session);
+  elements.loginScreen.classList.toggle("active", !loggedIn);
+  elements.appShell.classList.toggle("active", loggedIn);
+
+  if (loggedIn) {
+    elements.sessionUser.textContent = `Logged in as ${state.session.username}`;
+    renderDashboard();
+    renderView();
+    resetEditPanel();
+    setActivePanel("dashboard");
+  }
+}
+
+function handleLogin(event) {
+  event.preventDefault();
+  const username = normalizeText(elements.username.value);
+  const password = elements.password.value;
+
+  if (!username || !password) {
+    elements.loginError.textContent = "Both username and password are required.";
+    return;
+  }
+
+  if (username !== DEMO_USERNAME || password !== DEMO_PASSWORD) {
+    elements.loginError.textContent = "Invalid credentials. Try admin / Admin@123.";
+    return;
+  }
+
+  setLoading(elements.loginBtn, true);
+  elements.loginError.textContent = "";
+
+  window.setTimeout(() => {
+    saveSession({ username });
+    state.session = { username };
+    setLoading(elements.loginBtn, false);
+    renderShell();
+    showToast("Login successful", `Welcome, ${username}.`);
+  }, 450);
+}
+
+function logout() {
+  clearSession();
+  state.session = null;
+  elements.username.value = "";
+  elements.password.value = "";
+  renderShell();
+  showToast("Logged out", "You returned to the login screen.");
+}
+
+function exitApp() {
+  // Browsers only allow closing tabs that were opened by script, so we try first
+  // and then fall back to a visible message if the browser blocks it.
+  const closed = window.close();
+  if (!closed) {
+    showToast("Exit blocked by browser", "You can close the tab manually.", "error");
+  }
+}
+
+function handleAdd(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitBtn = form.querySelector("button[type='submit']");
+  const result = buildEventFromForm(form);
+
+  if (!result.valid) {
+    setMessage(elements.addMessage, result.error, "error");
+    showToast("Could not add event", result.error, "error");
+    return;
+  }
+
+  setLoading(submitBtn, true);
+  setMessage(elements.addMessage, "Saving event...", "neutral");
+
+  window.setTimeout(() => {
+    upsertEvent(result.data);
+    form.reset();
+    setLoading(submitBtn, false);
+    setMessage(elements.addMessage, "Event added successfully.", "success");
+    showToast("Event added", `${result.data.title} has been saved.`);
+  }, 450);
+}
+
+function loadEventIntoEditForm() {
+  const key = elements.editKey.value;
+  const event = findEventByKey(key);
+
+  if (!event) {
+    setMessage(elements.editMessage, "Event not found. Check the ID or index.", "error");
+    showToast("Edit failed", "Event not found.", "error");
+    return;
+  }
+
+  renderEditForm(event);
+  setActivePanel("edit");
+}
+
+function handleEdit(event) {
+  event.preventDefault();
+
+  if (!state.activeEditId) {
+    setMessage(elements.editMessage, "Load an event before saving changes.", "error");
+    return;
+  }
+
+  const submitBtn = event.currentTarget.querySelector("button[type='submit']");
+  const result = buildEventFromForm(event.currentTarget, state.activeEditId);
+
+  if (!result.valid) {
+    setMessage(elements.editMessage, result.error, "error");
+    showToast("Could not update event", result.error, "error");
+    return;
+  }
+
+  setLoading(submitBtn, true);
+  setMessage(elements.editMessage, "Updating event...", "neutral");
+
+  window.setTimeout(() => {
+    upsertEvent(result.data);
+    setLoading(submitBtn, false);
+    setMessage(elements.editMessage, "Event updated successfully.", "success");
+    showToast("Event updated successfully", result.data.title);
+    renderEditForm(result.data);
+  }, 450);
+}
+
+function previewDelete() {
+  const key = elements.deleteKey.value;
+  const event = findEventByKey(key);
+
+  if (!event) {
+    showToast("Delete failed", "Event not found.", "error");
+    return;
+  }
+
+  renderDeleteModal(event);
+}
+
+function handleDeleteConfirm() {
+  if (!state.pendingDeleteId) return;
+
+  const event = state.events.find((item) => item.id === state.pendingDeleteId);
+  if (!event) {
+    closeDeleteModal();
+    showToast("Delete failed", "Event no longer exists.", "error");
+    return;
+  }
+
+  removeEventById(event.id);
+  closeDeleteModal();
+  elements.deleteKey.value = "";
+  showToast("Event deleted", `${event.title} was removed.`);
+}
+
+elements.loginForm.addEventListener("submit", handleLogin);
+elements.logoutBtn.addEventListener("click", logout);
+elements.exitBtn.addEventListener("click", exitApp);
+
+elements.navItems.forEach((item) => {
+  item.addEventListener("click", () => setActivePanel(item.dataset.panel));
+});
+
+elements.addForm.addEventListener("submit", handleAdd);
+elements.loadEditBtn.addEventListener("click", loadEventIntoEditForm);
+elements.editForm.addEventListener("submit", handleEdit);
+elements.deletePreviewBtn.addEventListener("click", previewDelete);
+elements.cancelDeleteBtn.addEventListener("click", closeDeleteModal);
+elements.confirmDeleteBtn.addEventListener("click", handleDeleteConfirm);
+elements.deleteModal.addEventListener("click", (event) => {
+  if (event.target === elements.deleteModal) closeDeleteModal();
+});
+
+elements.eventsList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const eventId = button.dataset.id;
+  const selected = state.events.find((item) => item.id === eventId);
+  if (!selected) {
+    showToast("Action failed", "Event not found.", "error");
+    return;
+  }
+
+  if (button.dataset.action === "edit") {
+    renderEditForm(selected);
+    setActivePanel("edit");
+  }
+
+  if (button.dataset.action === "delete") {
+    renderDeleteModal(selected);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !elements.deleteModal.classList.contains("hidden")) {
+    closeDeleteModal();
+  }
+});
+
+renderShell();
+renderDashboard();
+renderView();
+
+</script>
+</body>
+</html>
+
